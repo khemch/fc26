@@ -1,6 +1,7 @@
-name = "fc26"
+name = "fc27"
 main = "src/worker.js"
-compatibility_date = "2025-01-01"
+compatibility_date = "2026-01-01"
+workers_dev = true
 
 [assets]
 directory = "./public"
@@ -8,5 +9,9 @@ binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "fc26"
-database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+database_name = "fc27"
+# Filled in by scripts/deploy.mjs, which finds or creates the database in your account.
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[observability]
+enabled = true

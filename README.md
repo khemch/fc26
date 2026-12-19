@@ -1,35 +1,51 @@
-# FC26 tournament tracker (Cloudflare)
+# FC27 Tournament
 
-Two-player FC26 league: matchdays, results, transfers, team pages, stats.
-Static page (`public/index.html`) + a small Worker API (`src/worker.js`) + a D1 database. One shared passcode protects it.
+The tracker for Hayk and Tigran's EA SPORTS FC 27 league: draft, lineups, scores, transfers, squads and stats, live on both
+phones. The finished FC26 season is kept at `/fc26/`.
 
-## Deploy (about 5 minutes)
-Needs a free Cloudflare account and Node 20+.
+It is a plain web page (`public/`, no build step) with a small Cloudflare Worker (`src/worker.js`) and a D1 database. Both
+are within Cloudflare's free plan. One shared passcode protects everything that is stored.
+
+## Put it online (once)
+
+1. Make a free account at cloudflare.com. Open **Workers & Pages** once and choose your `workers.dev` name. Copy the **Account ID**.
+2. Cloudflare → My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers**. If the list of permissions has
+   no **Account · D1 · Edit**, add it. Create the token and copy it.
+3. In this repository: Settings → Secrets and variables → Actions → New repository secret, three times:
+   - `CLOUDFLARE_API_TOKEN`: the token
+   - `CLOUDFLARE_ACCOUNT_ID`: the account ID
+   - `PASSCODE`: the passcode you two will share, at least 8 characters
+4. Actions → **Test and deploy** → Run workflow. Its summary shows the address. On each phone, open it, choose who you are,
+   enter the passcode, and use "Add to Home Screen".
+
+After that every change on `main` is tested and goes online by itself. To change the passcode, change the secret and run the
+workflow again; everyone has to sign in again.
+
+## On a computer
+
+Node 22 or newer.
 
 ```bash
-git clone https://github.com/khemch/fc26 && cd fc26
 npm install
-npx wrangler login
-npx wrangler d1 create fc26          # copy the database_id it prints into wrangler.toml
-npx wrangler d1 execute fc26 --remote --file=schema.sql
-npx wrangler d1 execute fc26 --remote --file=seed.sql    # current league data (42 games, 17 transfers, 36 teams)
-npx wrangler secret put PASSCODE     # choose the passcode you and Tigran will share
-npx wrangler deploy                  # prints https://fc26.<your-subdomain>.workers.dev
+echo "PASSCODE=made-up-passcode" > .dev.vars
+npm run dev     # http://localhost:8791
+npm test
 ```
 
-Open the URL on both phones, enter the passcode once (it is remembered per device).
+## How it works
 
-## Local test
+- `public/rules.js`: all rules and calculations, no screen and no network. `audit()` lists every broken rule in a season.
+- `public/app.js`: draws the page. `public/api.js`: sends and receives. `public/clubs.js`: the club list.
+- What is stored: `clubs/<club>` (new clubs and new prices only), `draft/pNN`, `matches/mdNN-sK`, `transfers/wNN-<player>-K`.
+- Every save names the version it was based on and is all or nothing. If the other phone saved first, the page takes in that
+  change, checks the rules again and only then saves; two scores for the same game are pointed out, never silently replaced.
+- Every change is kept in the `log` table with who made it and the value before and after ("Recent changes" in the page).
+
+## Backup and repair
+
 ```bash
-echo "PASSCODE=test123" > .dev.vars
-npx wrangler d1 execute fc26 --local --file=schema.sql
-npx wrangler d1 execute fc26 --local --file=seed.sql
-npx wrangler dev
+npx wrangler d1 export fc27 --remote --output=backup.sql   # a full copy
+npx wrangler d1 time-travel info fc27                      # go back to an earlier moment (Cloudflare keeps some days)
 ```
 
-## Notes
-- Data model: `docs(path, data)` rows with paths `config/main`, `teams/<slug>`, `matches/mdNN-sK`, `transfers/wNN-player-seq`; `meta.rev` bumps on every write and clients poll it every 3 s for live updates.
-- Backup: `npx wrangler d1 export fc26 --remote --output=backup.sql`
-- The passcode is shared and anyone with it can edit. Rotate it with `wrangler secret put PASSCODE`.
-- `artifact/index.html` is the original claude.ai Artifact version.
-- Crests come from open logo collections (luukhopman/football-logos, FCLOGO); they belong to their clubs.
+Club crests belong to their clubs. Font: Geist (SIL Open Font License, `public/fonts/LICENSE.txt`).
